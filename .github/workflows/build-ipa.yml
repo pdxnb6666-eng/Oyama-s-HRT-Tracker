@@ -25,11 +25,12 @@ jobs:
           npm install @capacitor/core @capacitor/cli @capacitor/ios
           npx cap init "Oyama HRT" "com.oyama.hrttracker" --web-dir=dist
           npx cap add ios
+          sed -i.bak -E "s/platform :ios, '[0-9.]+'/platform :ios, '15.0'/" ios/App/Podfile
           npx cap sync ios
 
       - name: Build unsigned IPA
         run: |
-          xcodebuild -project ios/App/App.xcodeproj \
+          xcodebuild -workspace ios/App/App.xcworkspace \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
