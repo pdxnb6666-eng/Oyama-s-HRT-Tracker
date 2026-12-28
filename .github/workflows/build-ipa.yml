@@ -2,10 +2,27 @@ name: Build iOS IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: '选择要排队的 macOS Runner（哪个不挤选哪个）'
+        required: true
+        default: 'macos-15'
+        type: choice
+        options:
+          - macos-15
+          - macos-14
+          - macos-latest
+
+# 关键：不并发抢机器，也不取消前面正在排队的任务，按顺序一个一个排
+concurrency:
+  group: build-ipa-queue
+  cancel-in-progress: false
 
 jobs:
   build-ipa:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 60
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
