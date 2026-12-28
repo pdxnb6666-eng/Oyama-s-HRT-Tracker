@@ -39,6 +39,7 @@ jobs:
 
       - name: Setup Capacitor iOS
         run: |
+          set -e
           npm install --no-audit --no-fund --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/ios
           if [ ! -f capacitor.config.ts ] && [ ! -f capacitor.config.json ]; then
             npx cap init "Oyama HRT" "com.oyama.hrttracker" --web-dir=dist
@@ -46,23 +47,45 @@ jobs:
           if [ ! -d ios/App ]; then
             npx cap add ios
           fi
+
+          # 自动读取 @capacitor/ios 要求的 iOS 最低部署版本（兜底 16.0）
+          CAP_IOS_MIN=$(node -e "
+            const fs = require('fs');
+            const p = 'node_modules/@capacitor/ios/Capacitor.podspec';
+            let v = '16.0';
+            if (fs.existsSync(p)) {
+              const m = fs.readFileSync(p, 'utf8').match(/ios\.deployment_target\s*=\s*['\"]([0-9.]+)['\"]/);
+              if (m) v = m[1];
+            }
+            console.log(v);
+          ")
+          echo "Using iOS deployment target: $CAP_IOS_MIN"
+          echo "IOS_DEPLOYMENT_TARGET=$CAP_IOS_MIN" >> "$GITHUB_ENV"
+
           if [ -f ios/App/Podfile ]; then
-            sed -i.bak -E "s/platform :ios, '[0-9.]+'/platform :ios, '16.0'/" ios/App/Podfile
+            sed -i.bak -E "s/platform :ios, '[0-9.]+'/platform :ios, '${CAP_IOS_MIN}'/" ios/App/Podfile
             rm -f ios/App/Podfile.bak
           fi
-          sed -i.bak -E "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 16.0;/g" ios/App/App.xcodeproj/project.pbxproj
-          rm -f ios/App/App.xcodeproj/project.pbxproj.bak
+          if [ -f ios/App/App.xcodeproj/project.pbxproj ]; then
+            sed -i.bak -E "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = ${CAP_IOS_MIN};/g" ios/App/App.xcodeproj/project.pbxproj
+            rm -f ios/App/App.xcodeproj/project.pbxproj.bak
+          fi
+
+          # 先更新 Pod repo（防止缓存过旧导致找不到新 Pod），再同步 iOS
+          pod repo update || true
           npx cap sync ios
 
       - name: Build unsigned IPA
         run: |
+          set -e
           set -o pipefail
+          TARGET_OS="${IOS_DEPLOYMENT_TARGET:-16.0}"
           xcodebuild -workspace ios/App/App.xcworkspace \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
-            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+            IPHONEOS_DEPLOYMENT_TARGET="${TARGET_OS}" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" | tail -n 120
