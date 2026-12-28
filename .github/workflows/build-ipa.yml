@@ -9,9 +9,12 @@ on:
         default: 'macos-15'
         type: choice
         options:
-               - macos-15
-               - macos-15-intel
-               - macos-latest
+          - macos-15
+          - macos-15-intel
+          - macos-latest
+
+env:
+  ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: 'true'
 
 jobs:
   build-ipa:
@@ -25,25 +28,35 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+          cache: 'npm'
 
       - name: Install dependencies & build web
         run: |
-          npm install
+          node -v
+          npm ci || npm install
           npm run build
 
       - name: Setup Capacitor iOS
         run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/ios
-          npx cap init "Oyama HRT" "com.oyama.hrttracker" --web-dir=dist
-          npx cap add ios
-          sed -i.bak -E "s/platform :ios, '[0-9.]+'/platform :ios, '16.0'/" ios/App/Podfile
+          npm install --no-audit --no-fund --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/ios
+          if [ ! -f capacitor.config.ts ] && [ ! -f capacitor.config.json ]; then
+            npx cap init "Oyama HRT" "com.oyama.hrttracker" --web-dir=dist
+          fi
+          if [ ! -d ios/App ]; then
+            npx cap add ios
+          fi
+          if [ -f ios/App/Podfile ]; then
+            sed -i.bak -E "s/platform :ios, '[0-9.]+'/platform :ios, '16.0'/" ios/App/Podfile
+            rm -f ios/App/Podfile.bak
+          fi
           sed -i.bak -E "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 16.0;/g" ios/App/App.xcodeproj/project.pbxproj
-          rm -f ios/App/Podfile.bak ios/App/App.xcodeproj/project.pbxproj.bak
+          rm -f ios/App/App.xcodeproj/project.pbxproj.bak
           npx cap sync ios
 
       - name: Build unsigned IPA
         run: |
+          set -o pipefail
           xcodebuild -workspace ios/App/App.xcworkspace \
             -scheme App \
             -configuration Release \
@@ -52,7 +65,7 @@ jobs:
             IPHONEOS_DEPLOYMENT_TARGET=16.0 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" | tail -n 120
           mkdir -p Payload
           cp -r build/Build/Products/Release-iphoneos/App.app Payload/
           zip -r Oyama-HRT-unsigned.ipa Payload
