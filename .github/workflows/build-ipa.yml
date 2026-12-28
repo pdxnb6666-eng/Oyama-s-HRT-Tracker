@@ -25,7 +25,9 @@ jobs:
           npm install @capacitor/core @capacitor/cli @capacitor/ios
           npx cap init "Oyama HRT" "com.oyama.hrttracker" --web-dir=dist
           npx cap add ios
-          sed -i.bak -E "s/platform :ios, '[0-9.]+'/platform :ios, '15.0'/" ios/App/Podfile
+          sed -i.bak -E "s/platform :ios, '[0-9.]+'/platform :ios, '16.0'/" ios/App/Podfile
+          sed -i.bak -E "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 16.0;/g" ios/App/App.xcodeproj/project.pbxproj
+          rm -f ios/App/Podfile.bak ios/App/App.xcodeproj/project.pbxproj.bak
           npx cap sync ios
 
       - name: Build unsigned IPA
@@ -35,6 +37,7 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
