@@ -40,13 +40,13 @@ jobs:
       - name: Setup Capacitor iOS
         run: |
           set -e
-          npm install --no-audit --no-fund --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/ios
+          npm install --no-audit --no-fund --legacy-peer-deps \
+            @capacitor/core@8 @capacitor/cli@8 @capacitor/ios@8
           if [ ! -f capacitor.config.ts ] && [ ! -f capacitor.config.json ]; then
             npx cap init "Oyama HRT" "com.oyama.hrttracker" --web-dir=dist
           fi
-          if [ ! -d ios/App ]; then
-            npx cap add ios
-          fi
+          rm -rf ios/App
+          npx cap add ios
 
           CAP_IOS_MIN=$(node -e "
             const fs = require('fs');
